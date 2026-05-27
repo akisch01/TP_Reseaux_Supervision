@@ -1,0 +1,211 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[english, french]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usepackage{float}
+\usepackage{mathpazo} 
+\usepackage{microtype} 
+\usepackage{fancyhdr} 
+\usepackage{caption}
+\usepackage{booktabs}
+\usepackage{listings}
+
+\usetikzlibrary{arrows,automata,positioning}
+
+\geometry{hmargin=2.5cm,vmargin=3cm}
+
+% Configuration des en-têtes
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\footnotesize Rapport de TP - Réseaux Industriels et Supervision}
+\lfoot{\footnotesize Étudiant Ingénieur - AKPO Kokou}
+\rfoot{\footnotesize Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Couleurs
+\definecolor{myblue}{RGB}{25, 64, 122}
+
+% Format des titres (Identique au TD)
+\titleformat{\section}{\color{myblue}\huge\bfseries}{\thesection}{1em}{}[\titlerule]
+\titleformat{\subsection}{\color{myblue}\Large\bfseries}{TP \thesubsection}{1em}{}
+\titleformat{\subsubsection}{\color{myblue}\large\bfseries}{Exercice \arabic{subsubsection} : }{1em}{}
+
+% Configuration listings (Identique au TD)
+\lstset{
+    basicstyle=\ttfamily\small,
+    frame=single,
+    backgroundcolor=\color{gray!10},
+    keywordstyle=\color{blue},
+    breaklines=true,
+    captionpos=b,
+    showstringspaces=false
+}
+
+\begin{document}
+
+% ==========================================
+% PAGE DE GARDE
+% ==========================================
+\begin{titlepage}
+    \centering
+    \vspace*{1cm}
+    \includegraphics[width=9cm]{eilco.png}\\[1.5cm]
+    {\large \textsc{École d'Ingénieurs du Littoral Côte d'Opale}} \\[0.5cm]
+    {\large Réseaux Industriels et Supervision} \\[0.5cm]
+    {\large Année Universitaire 2025-2026} \\[2.5cm]
+    
+    \rule{\textwidth}{1.5pt} \\[0.5cm]
+    {\Huge \textbf{\textcolor{myblue}{COMPTE-RENDU DE TRAVAUX PRATIQUES}}} \\[0.3cm]
+    {\Large \textit{Supervision d'une unité de mélange et d'embouteillage de jus}} \\[0.5cm]
+    \rule{\textwidth}{1.5pt} \\[3cm]
+    
+    \begin{minipage}{0.45\textwidth}
+        \begin{flushleft} \large
+            \textbf{\textcolor{myblue}{Réalisé par :}} \\
+            AKPO Kokou \\
+            \textit{Cycle Ingénieur ING1}
+        \end{flushleft}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.45\textwidth}
+        \begin{flushright} \large
+            \textbf{\textcolor{myblue}{Encadrant :}} \\
+				EL BERGUI ADAM\\
+            \textit{EILCO}
+        \end{flushright}
+    \end{minipage}
+    
+    \vfill
+    
+\end{titlepage}
+
+\newpage
+\tableofcontents
+\newpage
+
+% ==========================================
+% INTRODUCTION
+% ==========================================
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+Ce document constitue le bilan technique et le compte-rendu du TP Mini-Projet de supervision industrielle. L'objectif principal était de concevoir une application de supervision robuste en Python, capable de communiquer en Modbus TCP avec un automate simulé, d'afficher l'état du procédé en temps réel et de permettre à un opérateur de piloter l'unité de production de jus.
+
+En tant qu'ingénieur en réseaux et supervision, l'accent a été mis sur la robustesse de la couche de communication, la clarté de l'architecture logicielle (orientée objet) et la gestion fine des alarmes et des modes dégradés.
+
+\section{Conception et Architecture}
+\subsection{Structure du Logiciel}
+Pour garantir la maintenabilité et l'évolutivité du système, nous avons opté pour une architecture modulaire découpée comme suit :
+
+\begin{itemize}
+    \item \textbf{ModbusService :} Gère la couche de transport et les requêtes bas niveau vers l'automate. Elle implémente une gestion d'erreurs automatique (timeout de 2s et détection de déconnexion).
+    \item \textbf{EtatProcede :} C'est le cœur métier. Elle modélise l'état physique, déduit la phase du cycle (Arrêt, Remplissage, Embouteillage, Incohérent) et exécute les algorithmes de surveillance (alarmes).
+    \item \textbf{HistoriqueCSV :} Assure l'enregistrement chronologique des données au format CSV toutes les secondes.
+    \item \textbf{SupervisionGUI :} Interface graphique basée sur Pygame, offrant un synoptique dynamique et des contrôles interactifs.
+\end{itemize}
+
+\subsection{Gestion des Alarmes}
+Cinq alarmes critiques ont été implémentées :
+\begin{enumerate}
+    \item \textbf{Arrêt d'urgence :} Détection immédiate du coil 202.
+    \item \textbf{Perte de communication :} Surveillance de l'état du socket TCP.
+    \item \textbf{Niveau bloqué :} Alarme temporelle. Si le niveau ne varie pas de plus de 5 unités pendant 5 secondes alors qu'une pompe est active.
+    \item \textbf{Incohérence de phase :} Cas où les bits de remplissage et d'embouteillage seraient actifs simultanément.
+    \item \textbf{Niveau critique :} Alerte préventive lorsque la cuve dépasse 98\% de sa capacité.
+\end{enumerate}
+
+\section{Guide d'Utilisation}
+
+\subsection{Bibliothèques Nécessaires}
+L'environnement nécessite Python 3.x et les bibliothèques suivantes à installer via le terminal :
+\begin{lstlisting}
+pip install pyModbusTCP pygame
+\end{lstlisting}
+
+\subsection{Ordre de Lancement}
+Respecter impérativement la séquence suivante pour établir la liaison :
+\begin{enumerate}
+    \item \textbf{Lancer l'automate simulé (Serveur) :} 
+\begin{lstlisting}
+python TP/python(version) automate_jus_visuel.py
+\end{lstlisting}
+    \item \textbf{Lancer la supervision graphique (Client) :}
+\begin{lstlisting}
+python TP/python(version) supervision_graphique.py
+\end{lstlisting}
+\end{enumerate}
+\textit{Optionnel : Diagnostic via la version terminale :} 
+\begin{lstlisting}
+python TP/python(version) supervision_terminal.py
+\end{lstlisting}
+
+\subsection{Commandes Disponibles}
+L'opérateur dispose des commandes suivantes via l'IHM :
+\begin{itemize}
+    \item \textbf{Bouton MARCHE (M) :} Lance le cycle automatique de production.
+    \item \textbf{Bouton ARRÊT URGENCE (A) :} Arrête immédiatement tout le système.
+    \item \textbf{Bouton RESET (R) :} Réinitialise l'arrêt d'urgence.
+    \item \textbf{Champs Set D1/D2/D3 (1/2/3) :} Cliquer sur le champ (ou presser 1/2/3), taper la valeur numérique (0-500) et appuyer sur \texttt{ENTREE} (ou \texttt{ECHAP} pour annuler).
+\end{itemize}
+
+\section{Captures de l'Application}
+Cette section présente les différentes vues du système de supervision développé, confirmant le respect du cahier des charges et la bonne communication avec l'automate simulé.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{automate.png}
+    \caption{Simulateur (Automate) fourni par l'enseignant}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{supgrap.png}
+    \caption{Interface de Supervision Graphique développée (Conforme à la maquette industrielle)}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{supervision_terminale.png}
+    \caption{Interface de Supervision Terminale utilisée pour le diagnostic rapide}
+\end{figure}
+
+\section{Bilan et Conclusion}
+
+\subsection{Fonctionnalités Réalisées}
+\begin{itemize}
+    \item Couche de communication Modbus TCP isolée.
+    \item Modèle d'état complet avec déduction automatique des phases.
+    \item Interface graphique synoptique interactive.
+    \item Gestion des alarmes simples et temporelles.
+    \item Enregistrement historique en continu.
+    \item Mode dégradé sécurisé.
+\end{itemize}
+
+\subsection{Limites Connues}
+\begin{itemize}
+    \item La saisie des débits est uniquement numérique.
+    \item L'interface est optimisée pour une résolution fixe de 1400x850 pixels.
+\end{itemize}
+
+\subsection{Difficultés Rencontrées}
+La principale difficulté a résidé dans la gestion de l'alarme temporelle de "niveau bloqué". Il a fallu mémoriser l'état précédent du niveau et implémenter un compteur de temps précis qui ne se déclenche que si le système est réellement en production, afin d'éviter les fausses alertes lors des phases d'attente. La gestion des événements clavier de Pygame pour la saisie de plusieurs champs de texte simultanés a également nécessité une logique de "focus" rigoureuse.
+
+\subsection{Améliorations Possibles}
+Bien que le système soit robuste, plusieurs pistes d'amélioration sont envisageables :
+\begin{itemize}
+    \item \textbf{Recettes :} Permettre à l'opérateur de sauvegarder et charger des configurations de débits prédéfinies.
+    \item \textbf{Courbes de tendance :} Intégrer un graphique dynamique (Trending) pour visualiser l'évolution du niveau en temps réel.
+    \item \textbf{Gestion des acquittements :} Permettre à l'opérateur d'effacer les alarmes traitées manuellement via le bouton "Acquitter".
+\end{itemize}
+
+\subsection{Conclusion Générale}
+Ce mini-projet a permis de mettre en pratique les concepts théoriques de réseaux industriels. La séparation stricte entre la couche de communication, le modèle de données et l'interface graphique est la clé d'une supervision industrielle réussie. Cette approche "professionnelle" garantit la robustesse nécessaire à tout système de contrôle-commande critique.
+
+\end{document}
